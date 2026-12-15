@@ -1,5 +1,6 @@
 import { initializeApp, getApps } from "firebase/app";
 import { getAuth } from "firebase/auth";
+import { restoreAuthFromCookie } from "@/lib/authCookie";
 
 const firebaseConfig = {
   apiKey:            process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -11,4 +12,6 @@ const firebaseConfig = {
 };
 
 const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+// Must run before getAuth() reads persisted state.
+restoreAuthFromCookie(firebaseConfig.apiKey, app.name);
 export const auth = getAuth(app);

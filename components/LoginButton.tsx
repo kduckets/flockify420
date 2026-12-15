@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import { clearAuthCookie } from "@/lib/authCookie";
 import { useAuth } from "@/context/AuthContext";
 import { useAlbumStore } from "@/store/albumStore";
 import { useUIStore } from "@/store/uiStore";
@@ -101,6 +102,8 @@ export function LoginButton({ albumIds }: Props) {
   }
 
   async function handleSignOut() {
+    // Clear the backup first so a reload can't sign the user back in.
+    await clearAuthCookie();
     await signOut(auth);
     setOpen(false);
   }

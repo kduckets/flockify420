@@ -1,8 +1,9 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { onAuthStateChanged, type User } from "firebase/auth";
+import { onIdTokenChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import { saveAuthCookie, clearAuthCookie, hasAuthCookie } from "@/lib/authCookie";
 
 interface AuthContextValue {
   user: User | null;
@@ -16,9 +17,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    return onAuthStateChanged(auth, (u) => {
+    // Fires on sign-in, sign-out and each hourly token refresh. Re-saving
+    // keeps the backup cookie current and renews its expiry.
+    return onIdTokenChanged(auth, (u) => {
       setUser(u);
       setLoading(false);
+      if (u) saveAuthCookie(u);
+      else if (hasAuthCookie()) clearAuthCookie();
     });
   }, []);
 
