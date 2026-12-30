@@ -178,7 +178,7 @@ function PostDialog({ result, albums, onClose, onPosted }: {
     fetch("/api/notify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ user: creatorName, album: album.title, artist: album.artist }),
+      body: JSON.stringify({ user: creatorName }),
     }).catch(() => {});
   }
 

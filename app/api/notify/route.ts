@@ -26,16 +26,14 @@ async function mailchimp(path: string, body?: unknown) {
 export async function POST(req: NextRequest) {
   if (!API_KEY) return NextResponse.json({ ok: false, error: "no api key" });
 
-  const { user, album, artist } = await req.json() as {
-    user: string; album: string; artist: string;
-  };
+  const { user } = await req.json() as { user: string };
 
   try {
     const campaign = await mailchimp("campaigns", {
       recipients: { list_id: LIST_ID },
       type: "regular",
       settings: {
-        subject_line: `${user} posted a new album: ${artist} — ${album}`,
+        subject_line: `${user} posted a new album.`,
         reply_to: FROM_EMAIL,
         from_name: FROM_NAME,
         template_id: TEMPLATE_ID,
