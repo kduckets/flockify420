@@ -1,5 +1,4 @@
-import { Feed } from "@/components/Feed";
-import { StickyHeader } from "@/components/StickyHeader";
+import { App } from "@/components/App";
 import { FLOCKIFY_POSTS } from "@/data/flockifyPosts";
 import type { Album } from "@/types";
 
@@ -22,13 +21,5 @@ export default function Home() {
     legacyStars: p.stars,
   }));
 
-  return (
-    <div className="min-h-screen bg-black">
-      <StickyHeader albums={albums} />
-
-      <main className="max-w-3xl mx-auto">
-        <Feed albums={albums} />
-      </main>
-    </div>
-  );
+  return <App albums={albums} />;
 }

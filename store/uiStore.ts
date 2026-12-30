@@ -3,13 +3,18 @@
 import { create } from "zustand";
 
 interface UIStore {
-  signInModalOpen: boolean;
-  openSignInModal: () => void;
-  closeSignInModal: () => void;
+  toast: { text: string; key: number } | null;
+  showToast: (text: string) => void;
+  clearToast: () => void;
 }
 
 export const useUIStore = create<UIStore>((set) => ({
-  signInModalOpen: false,
-  openSignInModal: () => set({ signInModalOpen: true }),
-  closeSignInModal: () => set({ signInModalOpen: false }),
+  toast: null,
+  showToast: (text) => set({ toast: { text, key: Date.now() } }),
+  clearToast: () => set({ toast: null }),
 }));
+
+/** Voting, saving and posting need an account; send people to the login page. */
+export function goToLogin() {
+  window.location.hash = "#/login";
+}

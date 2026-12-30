@@ -38,6 +38,25 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ comment });
 }
 
+/** Like a comment, or take the like back. */
+export async function PATCH(req: NextRequest) {
+  const { albumId, commentId, visitorId } = await req.json() as {
+    albumId: string; commentId: string; visitorId: string;
+  };
+  if (!albumId || !commentId || !visitorId)
+    return NextResponse.json({ error: "missing fields" }, { status: 400 });
+
+  const commentRef = ref(`comments/${albumId}/${commentId}`);
+  const snap = await commentRef.get();
+  if (!snap.exists()) return NextResponse.json({ error: "not found" }, { status: 404 });
+
+  const likes = { ...(snap.val() as GifComment).likes };
+  if (likes[visitorId]) delete likes[visitorId];
+  else likes[visitorId] = true;
+  await commentRef.child(`likes/${visitorId}`).set(likes[visitorId] ?? null);
+  return NextResponse.json({ likes });
+}
+
 export async function DELETE(req: NextRequest) {
   const { albumId, commentId, visitorId } = await req.json() as {
     albumId: string; commentId: string; visitorId: string;

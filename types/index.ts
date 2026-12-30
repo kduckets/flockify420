@@ -24,6 +24,8 @@ export interface GifComment {
   timestamp: number
   author: string
   visitorId: string
+  /** Who liked it, by user id. */
+  likes?: Record<string, true>
 }
 
-export type SortOrder = 'new' | 'top' | 'comments'
+export type SortOrder = 'new' | 'top' | 'comments' | 'stars'

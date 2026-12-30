@@ -31,13 +31,19 @@ export const useAveragesStore = create<ScoresStore>((set) => ({
         body: JSON.stringify({ ids: albumIds }),
       });
       const data = await res.json();
+      const requested = new Set(albumIds);
+      // Replace numbers for the albums we asked about; leave the rest alone.
+      const merge = (old: Record<string, number>, fresh?: Record<string, number>) => ({
+        ...Object.fromEntries(Object.entries(old).filter(([id]) => !requested.has(id))),
+        ...fresh,
+      });
       set((state) => ({
-        scores: data.scores ?? {},
+        scores: merge(state.scores, data.scores),
         // Merge comment counts so setCommentCount updates aren't wiped by stale fetches
         commentCounts: { ...state.commentCounts, ...(data.commentCounts ?? {}) },
         lastCommentAt: { ...state.lastCommentAt, ...(data.lastCommentAt ?? {}) },
-        voterCounts: data.voterCounts ?? {},
-        starCounts: data.starCounts ?? {},
+        voterCounts: merge(state.voterCounts, data.voterCounts),
+        starCounts: merge(state.starCounts, data.starCounts),
       }));
     } catch { /* silently ignore */ }
   },

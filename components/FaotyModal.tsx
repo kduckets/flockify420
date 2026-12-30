@@ -4,24 +4,16 @@ import { useState, useEffect } from "react";
 import Image from "next/image";
 import { useAlbumStore, type VoteValue } from "@/store/albumStore";
 import { useAveragesStore } from "@/store/averagesStore";
-import { useUIStore } from "@/store/uiStore";
+import { goToLogin } from "@/store/uiStore";
 import { useAuth } from "@/context/AuthContext";
 import { getFlockifyUsername } from "@/data/uidToUsername";
+import { WINNERS, winningYear } from "@/data/faotyWinners";
+import { albumHref } from "@/lib/route";
 import type { Album } from "@/types";
 
-export const WINNERS: Record<number, { artist: string; title: string } | null> = {
-  2016: { artist: "Radiohead", title: "A Moon Shaped Pool" },
-  2017: { artist: "Kendrick Lamar", title: "Damn" },
-  2018: { artist: "Ty Segall", title: "Freedom's Goblin" },
-  2019: null,
-  2020: { artist: "Fiona Apple", title: "Fetch The Bolt Cutters" },
-  2021: { artist: "Floating Points / Pharoah Sanders", title: "Promises" },
-  2022: { artist: "Black Country, New Road", title: "Ants From Up There" },
-  2023: { artist: "OSEES", title: "Intercepted Message" },
-  2025: { artist: "Geese", title: "Getting Killed" },
-};
-
 function getFaotyYear(album: Album): number | null {
+  const won = winningYear(album.id);
+  if (won) return won;
   for (const t of album.tags) {
     const lower = t.toLowerCase().replace(/\s/g, "");
     const m = lower.match(/faoty(\d{4})/);
@@ -38,24 +30,16 @@ function getFaotyYear(album: Album): number | null {
 }
 
 function isNominee(album: Album) {
-  return album.tags.some((t) => t.toLowerCase().replace(/\s/g, "").startsWith("faoty"));
-}
-
-function isWinner(album: Album, year: number): boolean {
-  const w = WINNERS[year];
-  if (!w) return false;
-  return (
-    album.title.toLowerCase().includes(w.title.toLowerCase()) &&
-    album.artist.toLowerCase().replace(/\//g, "").includes(w.artist.split("/")[0].trim().toLowerCase())
-  );
+  return !!winningYear(album.id) || album.tags.some((t) => t.toLowerCase().replace(/\s/g, "").startsWith("faoty"));
 }
 
 interface NomineeCardProps {
   album: Album;
   year: number;
+  onLogin: () => void;
 }
 
-function NomineeCard({ album, year }: NomineeCardProps) {
+function NomineeCard({ album, year, onLogin }: NomineeCardProps) {
   const { user } = useAuth();
   const vote        = (useAlbumStore((s) => s.votes[album.id]) ?? 0) as VoteValue | 0;
   const setVote     = useAlbumStore((s) => s.setVote);
@@ -63,12 +47,11 @@ function NomineeCard({ album, year }: NomineeCardProps) {
   const voterCount  = useAveragesStore((s) => s.voterCounts[album.id] ?? 0);
   const setScore    = useAveragesStore((s) => s.setScore);
   const setVoterCount = useAveragesStore((s) => s.setVoterCount);
-  const openSignInModal = useUIStore((s) => s.openSignInModal);
-  const winner = isWinner(album, year);
+  const winner = winningYear(album.id) === year;
   const displayScore = voterCount > 0 ? score : album.legacyScore;
 
   async function handleVote(newVote: VoteValue) {
-    if (!user) { openSignInModal(); return; }
+    if (!user) { onLogin(); return; }
     const flockifyName = getFlockifyUsername(user.uid);
     if (album.userId && user.uid === album.userId) return;
     if (flockifyName && album.creatorName && flockifyName.toLowerCase() === album.creatorName.toLowerCase()) return;
@@ -192,8 +175,8 @@ export function FaotyModal({ albums, onClose }: Props) {
 
   const scores = useAveragesStore((s) => s.scores);
   const yearNominees = [...(byYear[selectedYear] ?? [])].sort((a, b) => {
-    if (isWinner(b, selectedYear)) return 1;
-    if (isWinner(a, selectedYear)) return -1;
+    if (winningYear(b.id)) return 1;
+    if (winningYear(a.id)) return -1;
     return (scores[b.id] ?? b.legacyScore) - (scores[a.id] ?? a.legacyScore);
   });
 
@@ -222,6 +205,35 @@ export function FaotyModal({ albums, onClose }: Props) {
 
         <div className="overflow-y-auto flex-1">
 
+          {/* Past winners */}
+          <div className="px-5 py-4">
+            <p className="text-zinc-500 text-[11px] uppercase tracking-wider mb-3">Past winners</p>
+            <div className="flex flex-col gap-1">
+              {allWinnerYears.map((yr) => {
+                const w = WINNERS[yr];
+                const album = w && allAlbums.find((a) => a.id === w.id);
+                return w ? (
+                  <a key={yr} href={albumHref(w.id)} onClick={onClose} className="flex items-center gap-3 py-1 rounded hover:bg-zinc-900">
+                    <span className="text-amber-400 text-sm font-semibold w-10 shrink-0">{yr}</span>
+                    <span className="relative w-10 h-10 shrink-0 rounded overflow-hidden bg-zinc-800">
+                      {album?.artworkUrl && <Image src={album.artworkUrl} alt="" fill className="object-cover" sizes="40px" />}
+                    </span>
+                    <span className="text-zinc-300 text-sm min-w-0">
+                      {w.artist} <span className="text-zinc-500 italic">— {w.title}</span>
+                    </span>
+                  </a>
+                ) : (
+                  <div key={yr} className="flex items-center gap-3 py-1">
+                    <span className="text-zinc-500 text-sm w-10 shrink-0">{yr}</span>
+                    <span className="text-zinc-500 text-sm italic">FAOTD, votes still under review</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="border-t border-zinc-800 mx-5" />
+
           {/* Year tabs */}
           <div className="flex gap-1.5 px-5 pt-4 pb-3 overflow-x-auto">
             {years.map((yr) => (
@@ -247,37 +259,11 @@ export function FaotyModal({ albums, onClose }: Props) {
             ) : (
               <div className="flex flex-col gap-2">
                 {yearNominees.map((album) => (
-                  <NomineeCard key={album.id} album={album} year={selectedYear} />
+                  <NomineeCard key={album.id} album={album} year={selectedYear} onLogin={() => { onClose(); goToLogin(); }} />
                 ))}
               </div>
             )}
           </div>
-
-          {/* Divider */}
-          <div className="border-t border-zinc-800 mx-5" />
-
-          {/* Hall of Fame */}
-          <div className="px-5 py-4">
-            <p className="text-zinc-500 text-[11px] uppercase tracking-wider mb-3">Hall of Fame</p>
-            <div className="flex flex-col gap-1.5">
-              {allWinnerYears.map((yr) => {
-                const w = WINNERS[yr];
-                return (
-                  <div key={yr} className="flex items-baseline gap-2">
-                    <span className="text-zinc-600 text-xs w-8 shrink-0">{yr}</span>
-                    {w ? (
-                      <span className="text-zinc-300 text-sm">
-                        {w.artist} <span className="text-zinc-500 italic">— {w.title}</span>
-                      </span>
-                    ) : (
-                      <span className="text-zinc-600 text-sm italic">FAOTD — votes still under review</span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
         </div>
       </div>
     </div>
